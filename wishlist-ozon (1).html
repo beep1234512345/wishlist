@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой вишлист</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#242321;--muted:#77736d;--accent:#5d5bd6;--line:#e9e6e1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:34px 20px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:32px}
+.logo{font-weight:800;font-size:19px;letter-spacing:-.5px}.pill{font-size:12px;color:var(--accent);background:#eeedff;padding:7px 11px;border-radius:99px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;letter-spacing:-1.8px;margin:0 0 12px}.sub{color:var(--muted);margin:0 0 28px}
+.panel,.item{background:var(--card);border:1px solid var(--line);border-radius:18px}.panel{padding:20px;margin-bottom:24px}
+label{display:block;font-size:13px;font-weight:650;margin:0 0 7px}.fields{display:grid;grid-template-columns:1fr 1.5fr auto;gap:10px;align-items:end}
+input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;font:inherit;outline:none;background:#fff}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #5d5bd61c}
+button{border:0;border-radius:11px;padding:12px 16px;font:600 14px system-ui;cursor:pointer;background:var(--accent);color:#fff}button.secondary{background:#f0efff;color:var(--accent)}button.ghost{background:transparent;color:var(--muted);padding:8px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.section-head{display:flex;justify-content:space-between;align-items:center;margin:26px 0 13px}.section-head h2{font-size:18px;margin:0}.count{font-size:13px;color:var(--muted)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:13px}
+.item{padding:16px;min-width:0}.item-top{display:flex;justify-content:space-between;gap:10px}.item h3{font-size:16px;margin:0 0 7px;overflow-wrap:anywhere}.url{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-bottom:14px}.item-foot{display:flex;justify-content:space-between;align-items:center;gap:8px}.ozon{font-size:12px;color:#2464d8;font-weight:700}.empty{text-align:center;color:var(--muted);padding:38px 15px;border:1px dashed #d9d5ce;border-radius:18px;grid-column:1/-1}
+.note{font-size:12px;color:var(--muted);margin-top:12px}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#242321;color:white;padding:11px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.2s}.toast.show{opacity:1}
+@media(max-width:650px){.fields{grid-template-columns:1fr}.top{margin-bottom:26px}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><div class="logo">♡ мой вишлист</div><span class="pill">список желаний</span></header>
+  <main>
+    <h1>То, что хочется ✨</h1>
+    <p class="sub">Собирай любимые находки в одном месте и делись списком с друзьями.</p>
+    <section class="panel">
+      <form id="addForm">
+        <div class="fields">
+          <div><label for="name">Название товара</label><input id="name" maxlength="90" placeholder="Например, наушники" required></div>
+          <div><label for="url">Ссылка на товар Ozon</label><input id="url" type="url" placeholder="https://www.ozon.ru/..." required></div>
+          <button type="submit">＋ Добавить</button>
+        </div>
+      </form>
+      <p class="note">Добавляй ссылку на товар с Ozon. Название можно изменить перед добавлением.</p>
+    </section>
+    <div class="section-head"><h2>Мои желания</h2><span class="count" id="count">0 товаров</span></div>
+    <div class="list" id="list"></div>
+    <div class="actions" style="margin-top:18px">
+      <button id="share" type="button">↗ Поделиться списком</button>
+      <button id="copy" class="secondary" type="button">Копировать ссылку</button>
+    </div>
+    <p class="note">Список хранится в этом браузере. Ссылка для друга содержит копию текущего списка.</p>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+let items=[];
+function safeUrl(raw){try{const u=new URL(raw);return /^https?:$/.test(u.protocol)&&/(^|\.)ozon\.(ru|com)(\.|$)/i.test(u.hostname)?u.href:null}catch{return null}}
+function encode(data){return btoa(unescape(encodeURIComponent(JSON.stringify(data))))}
+function decode(s){try{const x=JSON.parse(decodeURIComponent(escape(atob(s))));return Array.isArray(x)?x.filter(v=>v&&typeof v.name==='string'&&safeUrl(v.url)):[]}catch{return []}}
+function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),2100)}
+function render(){
+ try{localStorage.setItem('ozon-wishlist-items',JSON.stringify(items))}catch(e){}
+ const list=$('#list');list.innerHTML='';$('#count').textContent=items.length+' '+(items.length===1?'товар':items.length<5?'товара':'товаров');
+ if(!items.length){list.innerHTML='<div class="empty">Пока здесь пусто.<br>Добавь первую вещь, которую хочется 💜</div>';return}
+ items.forEach((it,i)=>{
+  const card=document.createElement('article');card.className='item';
+  const top=document.createElement('div');top.className='item-top';
+  const title=document.createElement('h3');title.textContent=it.name;
+  const del=document.createElement('button');del.className='ghost';del.textContent='✕';del.setAttribute('aria-label','Удалить '+it.name);del.onclick=()=>{items.splice(i,1);render()};
+  top.append(title,del);
+  const link=document.createElement('a');link.className='url';link.href=it.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=it.url;
+  const foot=document.createElement('div');foot.className='item-foot';const tag=document.createElement('span');tag.className='ozon';tag.textContent='OZON ↗';
+  const open=document.createElement('a');open.href=it.url;open.target='_blank';open.rel='noopener noreferrer';open.textContent='Открыть товар';open.style.cssText='font-size:13px;color:var(--accent);text-decoration:none;font-weight:650';
+  foot.append(tag,open);card.append(top,link,foot);list.append(card);
+ });
+}
+function shareUrl(){const u=new URL(location.href);u.hash='list='+encode(items);return u.href}
+$('#addForm').addEventListener('submit',e=>{e.preventDefault();const name=$('#name').value.trim(),url=safeUrl($('#url').value.trim());if(!url){toast('Добавь корректную ссылку на Ozon');return}items.push({name,url});$('#name').value='';$('#url').value='';render()});
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl());toast('Ссылка скопирована!')}catch{toast('Не удалось скопировать — попробуй кнопку «Поделиться»')}};
+$('#share').onclick=async()=>{const url=shareUrl();if(navigator.share){try{await navigator.share({title:'Мой вишлист',text:'Посмотри мой список желаний ✨',url})}catch(e){if(e.name!=='AbortError')toast('Не удалось открыть меню отправки')}}else{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована!')}catch{toast('Скопируй ссылку из адресной строки')}}};
+if(location.hash.startsWith('#list=')){items=decode(location.hash.slice(6));history.replaceState(null,'',location.pathname+location.search)}
+else {try{const saved=JSON.parse(localStorage.getItem('ozon-wishlist-items')||'[]');items=Array.isArray(saved)?saved.filter(v=>v&&typeof v.name==='string'&&safeUrl(v.url)):[]}catch(e){}}
+render();
+</script>
+</body>
+</html>
